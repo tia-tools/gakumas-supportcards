@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { load } from "js-yaml";
 
 interface Step {
@@ -247,13 +247,14 @@ describe("update-data.yml", () => {
 
 describe("cloudflare-token.yml", () => {
   const { wf } = read("cloudflare-token.yml");
-  const steps = Object.values(wf.jobs).flatMap((job) => job.steps ?? []);
+  const steps = stepsOf(wf, "check");
 
-  test("runs on Monday mornings JST and by hand, and can do nothing but mint an OIDC token", () => {
+  test("runs on Monday mornings JST and by hand, and its check can do nothing but mint an OIDC token", () => {
     expect(Object.keys(wf.on).sort()).toEqual(["schedule", "workflow_dispatch"]);
     expect(wf.on.schedule).toEqual([{ cron: "17 9 * * 1", timezone: "Asia/Tokyo" }]);
     expect(wf.permissions).toEqual({});
-    expect(Object.values(wf.jobs).map((job) => job.permissions)).toEqual([{ "id-token": "write" }]);
+    expect(Object.keys(wf.jobs)).toEqual(["check", "keep-alive"]);
+    expect(wf.jobs.check?.permissions).toEqual({ "id-token": "write" });
   });
 
   test("checks the very token deploy.yml deploys with, as an account-owned token, through Nudge", () => {
@@ -262,4 +263,30 @@ describe("cloudflare-token.yml", () => {
     expect(steps[0]?.with).toEqual({ endpoint: "https://nudge.tia.run", token, "account-id": "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" });
     expect(read("deploy.yml").text).toContain(`CLOUDFLARE_API_TOKEN: ${token}`);
   });
+});
+
+// GitHub disables a public repository's schedules after 60 days without activity; that re-enabling prevents it is
+// likely, not documented or proven (Taka499/nudge, decision A31).
+describe("every scheduled workflow re-enables itself", () => {
+  for (const name of readdirSync(".github/workflows").filter((file) => /\.ya?ml$/.test(file) && "schedule" in read(file).wf.on)) {
+    test(`${name}: a job of its own, waiting for nothing, that may only manage workflows`, () => {
+      const job: unknown = read(name).wf.jobs["keep-alive"];
+      expect(job).toEqual({
+        "runs-on": "ubuntu-latest",
+        "timeout-minutes": 5,
+        permissions: { actions: "write" },
+        steps: [
+          {
+            name: "Re-enable this workflow",
+            env: { GH_TOKEN: "${{ github.token }}" },
+            run: [
+              `state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${name}" --jq .state)"`,
+              `if [ "$state" != disabled_manually ]; then gh api --silent -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/${name}/enable"; fi`,
+              "",
+            ].join("\n"),
+          },
+        ],
+      });
+    });
+  }
 });
