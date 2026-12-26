@@ -83,11 +83,12 @@ function boundLabel(c: ConditionRef, unit: string, scale = 1): string {
   return c.max > 0 ? hi : lo;
 }
 
-/** 「所持スキルカード20枚以上」「ダンス700以上」「体力50%以上」「所持している好印象のスキルカード8枚以上」. */
+/** 「所持スキルカード20枚以上」「ダンス700以上」「体力50%以上」「Pポイント200以上」「所持している好印象のスキルカード8枚以上」. */
 export function conditionLabel(c: ConditionRef): string {
   const stat = STAT_KIND[c.kind];
   if (stat) return `${stat}${boundLabel(c, "")}`;
   if (c.kind === "stamina_ratio") return `体力${boundLabel(c, "%", 10)}`;
+  if (c.kind === "produce_point") return `Pポイント${boundLabel(c, "")}`;
   if (c.kind === "produce_card_count") return `所持スキルカード${boundLabel(c, "枚")}`;
   if (c.kind === "produce_card_search_count") {
     const subject = (c.subject ?? []).map(filterLabel).join("・");

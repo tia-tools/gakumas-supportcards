@@ -7,6 +7,10 @@ describe("routeCountLabel", () => {
     expect(routeCountLabel({ kind: "filter", occasion: "UpgradeProduceCard", filter: { family: "cardType", member: "mental" } })).toBe("スキルカード強化（メンタル）");
     expect(routeCountLabel({ kind: "condition", occasion: "EndLesson", condition: { kind: "produce_card_count", min: 20, max: 0 } })).toBe("レッスン終了時の所持スキルカード20枚以上");
   });
+
+  test("words a Pポイント threshold (the P-item 好き放題アレンジ♪)", () => {
+    expect(routeCountLabel({ kind: "condition", occasion: "EndLesson", condition: { kind: "produce_point", min: 200, max: 0 } })).toBe("レッスン終了時のPポイント200以上");
+  });
 });
 
 describe("routeCountPart", () => {
